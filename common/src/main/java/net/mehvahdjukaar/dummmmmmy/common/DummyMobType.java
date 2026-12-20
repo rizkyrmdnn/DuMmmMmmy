@@ -1,7 +1,7 @@
 package net.mehvahdjukaar.dummmmmmy.common;
 
 import net.mehvahdjukaar.dummmmmmy.Dummmmmmy;
-import net.mehvahdjukaar.moonlight.api.util.Utils;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -54,8 +54,10 @@ public enum DummyMobType {
     }
 
     // mimics tag behavior
-    public boolean isVulnerableTo(Enchantment enchantment) {
-        ResourceKey<?> id = Utils.hackyGetRegistry(Registries.ENCHANTMENT).getResourceKey(enchantment).get();
+    public boolean isVulnerableTo(Enchantment enchantment, RegistryAccess registryAccess) {
+        ResourceKey<Enchantment> id = registryAccess.lookupOrThrow(Registries.ENCHANTMENT)
+                .getResourceKey(enchantment)
+                .orElse(null);
         if (id == Enchantments.SMITE) {
             return this == UNDEAD;
         }

@@ -1,92 +1,109 @@
 package net.mehvahdjukaar.dummmmmmy.configs;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import net.fabricmc.loader.api.FabricLoader;
 import net.mehvahdjukaar.dummmmmmy.Dummmmmmy;
-import net.mehvahdjukaar.moonlight.api.platform.configs.ConfigBuilder;
-import net.mehvahdjukaar.moonlight.api.platform.configs.ConfigType;
-import net.mehvahdjukaar.moonlight.api.platform.configs.ModConfigHolder;
 import net.minecraft.world.BossEvent;
 
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Supplier;
 
 public class CommonConfigs {
 
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Path CONFIG_PATH = FabricLoader.getInstance().getConfigDir().resolve("dummmmmmy-common.json");
+
+    private static Data data = new Data();
 
     public static void init() {
+        load();
     }
 
-    public static final ModConfigHolder SPEC;
+    public static void load() {
+        if (Files.exists(CONFIG_PATH)) {
+            try (Reader reader = Files.newBufferedReader(CONFIG_PATH)) {
+                Data loaded = GSON.fromJson(reader, Data.class);
+                if (loaded != null) {
+                    data = loaded;
+                    data.sanitize();
+                }
+            } catch (Exception e) {
+                Dummmmmmy.LOGGER.error("Failed to load {}, using defaults", CONFIG_PATH, e);
+                data = new Data();
+            }
+        }
+        save();
+    }
 
-    public static final Supplier<Boolean> SCARECROW;
-    public static final Supplier<List<String>> WHITELIST;
-    public static final Supplier<List<String>> BLACKLIST;
-    public static final Supplier<Integer> RADIUS;
-    public static final Supplier<Boolean> DAMAGE_EQUIPMENT;
-    public static final Supplier<Boolean> DECOY;
-    public static final Supplier<BossEvent.BossBarColor> BOSS_HEALTH_COLOR;
-    public static final Supplier<DpsMode> DYNAMIC_DPS;
-    public static final Supplier<Mode> DAMAGE_NUMBERS_MODE;
-    public static final Supplier<Mode> HEALING_NUMBERS_MODE;
-    public static final Supplier<Double> DROP_XP;
-    public static final Supplier<Integer> BOSS_HEALTH;
+    public static void save() {
+        try {
+            Files.createDirectories(CONFIG_PATH.getParent());
+            try (Writer writer = Files.newBufferedWriter(CONFIG_PATH)) {
+                GSON.toJson(data, writer);
+            }
+        } catch (IOException e) {
+            Dummmmmmy.LOGGER.error("Failed to save {}", CONFIG_PATH, e);
+        }
+    }
+
+    public static final Supplier<Boolean> SCARECROW = () -> data.scarecrow;
+    public static final Supplier<List<String>> WHITELIST = () -> data.mobs_whitelist;
+    public static final Supplier<List<String>> BLACKLIST = () -> data.mobs_blacklist;
+    public static final Supplier<Integer> RADIUS = () -> data.scare_radius;
+    public static final Supplier<Boolean> DAMAGE_EQUIPMENT = () -> data.disable_equipment_damage;
+    public static final Supplier<Boolean> DECOY = () -> data.dummy_decoy;
+    public static final Supplier<BossEvent.BossBarColor> BOSS_HEALTH_COLOR = () -> data.health_bar_color;
+    public static final Supplier<DpsMode> DYNAMIC_DPS = () -> data.DPS_mode;
+    public static final Supplier<Mode> DAMAGE_NUMBERS_MODE = () -> data.damage_mode;
+    public static final Supplier<Mode> HEALING_NUMBERS_MODE = () -> data.healing_mode;
+    public static final Supplier<Double> DROP_XP = () -> data.xp_per_damage_on_hit;
+    public static final Supplier<Integer> BOSS_HEALTH = () -> data.health;
 
     public enum Mode {
         ALL_ENTITIES, ALL_PLAYERS, LOCAL_PLAYER, NONE;
-    }
-
-    static {
-        ConfigBuilder builder = ConfigBuilder.create(Dummmmmmy.res("common"), ConfigType.COMMON);
-
-
-        builder.icon("minecraft:carved_pumpkin").push("scarecrow");
-        SCARECROW = builder.comment("Equip a dummy with a pumpkin to make it act as a scarecrow, keeping animals away and stopping mobs from spawning around it")
-                .mainFeature();
-        WHITELIST = builder.comment("All animal entities will be scared. add here additional ones that are not included")
-                .define("mobs_whitelist", Collections.singletonList(""));
-        BLACKLIST = builder.comment("Animal entities that will not be scared")
-                .define("mobs_blacklist", Collections.singletonList(""));
-        RADIUS = builder.worldReload().comment("Scaring radius")
-                .defineSlider("scare_radius", 12, 0, 100);
-        builder.pop();
-
-        builder.icon("target_dummy").push("general");
-        //TODO: move to client...
-        DYNAMIC_DPS = builder.comment("Does dps message update dynamically or will it only appear after each parse?")
-                .define("DPS_mode", DpsMode.DYNAMIC);
-
-        DAMAGE_EQUIPMENT = builder.comment("Enable this to prevent your equipment from getting damaged when attacking the dummy")
-                .define("disable_equipment_damage", true);
-
-        DROP_XP = builder.comment("Makes dummy drop xp when hit. Training yay! Depends on damage done")
-                .define("xp_per_damage_on_hit", 0d, 0d, 100d);
-
-        DECOY = builder.icon("minecraft:player_head").worldReload()
-                .comment("Makes monsters target a dummy that is wearing a player head")
-                .feature("dummy_decoy", false);
-        builder.pop();
-
-        builder.icon("minecraft:white_banner").push("boss_mode");
-        BOSS_HEALTH = builder.gameRestart().comment("How much health the dummy should have when in boss mode (when given a banner)")
-                .define("health", 200, 1, 1000000);
-        BOSS_HEALTH_COLOR = builder.comment("Health bar color when in boss mode")
-                .define("health_bar_color", BossEvent.BossBarColor.YELLOW);
-        builder.pop();
-
-        builder.icon("minecraft:zombie_head").push("mobs_damage_numbers");
-        DAMAGE_NUMBERS_MODE = builder.comment("Show damage taken by regular mobs too, not just by dummies")
-                .define("damage_mode", Mode.NONE);
-        HEALING_NUMBERS_MODE = builder.comment("Show healing received by regular mobs")
-                .define("healing_mode", Mode.NONE);
-        builder.pop();
-
-        SPEC = builder.build();
-        SPEC.forceLoad();
     }
 
     public enum DpsMode {
         DYNAMIC,
         STATIC,
         OFF
+    }
+
+    private static final class Data {
+        boolean scarecrow = true;
+        List<String> mobs_whitelist = new ArrayList<>(Collections.singletonList(""));
+        List<String> mobs_blacklist = new ArrayList<>(Collections.singletonList(""));
+        int scare_radius = 12;
+
+        DpsMode DPS_mode = DpsMode.DYNAMIC;
+        boolean disable_equipment_damage = true;
+        double xp_per_damage_on_hit = 0d;
+        boolean dummy_decoy = false;
+
+        int health = 200;
+        BossEvent.BossBarColor health_bar_color = BossEvent.BossBarColor.YELLOW;
+
+        Mode damage_mode = Mode.NONE;
+        Mode healing_mode = Mode.NONE;
+
+        void sanitize() {
+            if (mobs_whitelist == null) mobs_whitelist = new ArrayList<>(Collections.singletonList(""));
+            if (mobs_blacklist == null) mobs_blacklist = new ArrayList<>(Collections.singletonList(""));
+            scare_radius = Math.max(0, Math.min(100, scare_radius));
+            if (DPS_mode == null) DPS_mode = DpsMode.DYNAMIC;
+            xp_per_damage_on_hit = Math.max(0d, Math.min(100d, xp_per_damage_on_hit));
+            health = Math.max(1, Math.min(1000000, health));
+            if (health_bar_color == null) health_bar_color = BossEvent.BossBarColor.YELLOW;
+            if (damage_mode == null) damage_mode = Mode.NONE;
+            if (healing_mode == null) healing_mode = Mode.NONE;
+        }
     }
 }

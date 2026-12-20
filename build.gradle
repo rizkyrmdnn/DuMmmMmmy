@@ -28,10 +28,6 @@ loom {
 repositories {
 	mavenCentral()
 	maven {
-		name = 'SomethingCatchy'
-		url = uri('https://registry.somethingcatchy.net/repository/maven-releases/')
-	}
-	maven {
 		name = 'Modrinth'
 		url = uri('https://api.modrinth.com/maven')
 		content {
@@ -49,26 +45,22 @@ dependencies {
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
-	implementation "net.mehvahdjukaar:moonlight-fabric:${project.moonlight_version}"
-	implementation "net.mehvahdjukaar:codecui-fabric:${project.codecui_version}"
-
 	compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
 	compileOnly "maven.modrinth:critical-strike:${project.critical_strike_version}"
 }
 
 processResources {
 	final Map<String, String> meta = [
-		mod_id               : project.mod_id,
-		mod_name             : project.mod_name,
-		mod_version          : project.mod_version,
-		mod_description      : project.mod_description,
-		mod_license          : project.mod_license,
-		mod_authors          : project.mod_authors,
-		mod_homepage         : project.mod_homepage,
-		mod_github           : project.mod_github,
-		minecraft_version    : project.minecraft_version,
-		loader_version       : project.loader_version,
-		moonlight_min_version: project.moonlight_min_version,
+		mod_id           : project.mod_id,
+		mod_name         : project.mod_name,
+		mod_version      : project.mod_version,
+		mod_description  : project.mod_description,
+		mod_license      : project.mod_license,
+		mod_authors      : project.mod_authors,
+		mod_homepage     : project.mod_homepage,
+		mod_github       : project.mod_github,
+		minecraft_version: project.minecraft_version,
+		loader_version   : project.loader_version,
 	]
 	inputs.properties meta
 	filesMatching('fabric.mod.json') { expand(meta) }

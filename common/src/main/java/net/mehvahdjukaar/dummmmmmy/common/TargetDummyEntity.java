@@ -5,9 +5,7 @@ import net.mehvahdjukaar.dummmmmmy.Dummmmmmy;
 import net.mehvahdjukaar.dummmmmmy.configs.CommonConfigs;
 import net.mehvahdjukaar.dummmmmmy.network.ClientBoundDamageNumberMessage;
 import net.mehvahdjukaar.dummmmmmy.network.ClientBoundUpdateAnimationMessage;
-import net.mehvahdjukaar.moonlight.api.platform.ForgeHelper;
-import net.mehvahdjukaar.moonlight.api.platform.PlatHelper;
-import net.mehvahdjukaar.moonlight.api.platform.network.NetworkHelper;
+import net.mehvahdjukaar.dummmmmmy.network.ModMessages;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -190,7 +188,7 @@ public class TargetDummyEntity extends Mob {
 
             //special items
             if (DummyMobType.get(itemstack) != DummyMobType.UNDEFINED ||
-                    ForgeHelper.canEquipItem(this, itemstack, EquipmentSlot.HEAD)) {
+                    this.isEquippableInSlot(itemstack, EquipmentSlot.HEAD)) {
                 equipmentSlot = EquipmentSlot.HEAD;
             }
 
@@ -481,22 +479,7 @@ public class TargetDummyEntity extends Mob {
     }
 
     private @Nullable DamageSource getActualDamageSource(float damage) {
-        DamageSource actualSource = null;
-        //Accounts for forge event modifying damage... I think. On fabric this isn't set yet
-        if (PlatHelper.getPlatform().isForge()) {
-            CombatEntry currentCombatEntry = getLastEntry();
-            //Is same damage as current one. Sanity-check, I guess
-            if (currentCombatEntry != null && getCombatTracker().lastDamageTime == this.tickCount
-                //idk why but some rounding errors could occur. we still want to sanity check this i think? or not
-                //&& DoubleMath.fuzzyEquals(damage, currentCombatEntry.damage(), 0.0001)
-            ) {
-                actualSource = currentCombatEntry.source();
-                if (Math.abs(damage - currentCombatEntry.damage()) > 0.0001) {
-                    int error = 0;
-                }
-            }
-        } else actualSource = currentDamageSource;
-        return actualSource;
+        return currentDamageSource;
     }
 
     @Override
@@ -546,14 +529,14 @@ public class TargetDummyEntity extends Mob {
             this.animationPosition = Math.min(this.animationPosition + damage, 60f);
 
             //custom update packet to send animation position
-            NetworkHelper.sendToAllClientPlayersTrackingEntity(this,
+            ModMessages.sendToTracking(this,
                     new ClientBoundUpdateAnimationMessage(this.getId(), this.animationPosition));
         }
         if (playersTracker.hasPlayers()) {
             CritRecord critRec = source == null ? null : ModEvents.getCrit(this, source);
 
             for (var p : this.playersTracker.getPlayers()) {
-                NetworkHelper.sendToClientPlayer(p,
+                ModMessages.sendToPlayer(p,
                         new ClientBoundDamageNumberMessage(this.getId(), damage, source, critRec, level()));
             }
         }

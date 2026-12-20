@@ -6,10 +6,11 @@ import net.mehvahdjukaar.dummmmmmy.common.CritRecord;
 import net.mehvahdjukaar.dummmmmmy.common.TargetDummyEntity;
 import net.mehvahdjukaar.dummmmmmy.configs.ClientConfigs;
 import net.mehvahdjukaar.dummmmmmy.configs.CritMode;
-import net.mehvahdjukaar.moonlight.api.platform.network.Message;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -19,15 +20,16 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Vector2f;
 
 public record ClientBoundDamageNumberMessage
         (int entityID, float damageAmount, Holder<DamageType> damageType, boolean isCrit, float critMult)
-        implements Message {
+        implements CustomPacketPayload {
 
-    public static final CustomPacketPayload.TypeAndCodec<RegistryFriendlyByteBuf, ClientBoundDamageNumberMessage> TYPE =
-            Message.makeType(Dummmmmmy.res("s2c_damage_number"), ClientBoundDamageNumberMessage::of);
+    public static final CustomPacketPayload.Type<ClientBoundDamageNumberMessage> TYPE =
+            new CustomPacketPayload.Type<>(Dummmmmmy.res("s2c_damage_number"));
 
+    public static final StreamCodec<RegistryFriendlyByteBuf, ClientBoundDamageNumberMessage> STREAM_CODEC =
+            StreamCodec.ofMember(ClientBoundDamageNumberMessage::write, ClientBoundDamageNumberMessage::of);
 
     public static ClientBoundDamageNumberMessage of(RegistryFriendlyByteBuf buf) {
         var entityID = buf.readInt();
@@ -43,13 +45,13 @@ public record ClientBoundDamageNumberMessage
     }
 
     public static Holder<DamageType> encodeDamage(@Nullable DamageSource source, Level level) {
-        if (source == null) return Dummmmmmy.TRUE_DAMAGE.getHolder(level);
-        //if (critical) return Dummmmmmy.CRITICAL_DAMAGE;
+        if (source == null) {
+            return level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(Dummmmmmy.TRUE_DAMAGE);
+        }
         var damageType = source.typeHolder();
         return Preconditions.checkNotNull(damageType);
     }
 
-    @Override
     public void write(RegistryFriendlyByteBuf buf) {
         buf.writeInt(this.entityID);
         buf.writeFloat(this.damageAmount);
@@ -58,9 +60,10 @@ public record ClientBoundDamageNumberMessage
         if (isCrit) buf.writeFloat(this.critMult);
     }
 
-    @Override
-    public void handle(Context context) {
-        Entity entity = Minecraft.getInstance().level.getEntity(this.entityID);
+    public void handle() {
+        var level = Minecraft.getInstance().level;
+        if (level == null) return;
+        Entity entity = level.getEntity(this.entityID);
         if (entity instanceof TargetDummyEntity dummy) {
             if (ClientConfigs.DAMAGE_NUMBERS.get()) {
                 int i = dummy.getNextNumberPos();
@@ -77,7 +80,7 @@ public record ClientBoundDamageNumberMessage
     private void spawnHay(Entity entity) {
         var random = entity.getRandom();
         int amount = (int) (1 + Mth.map(this.damageAmount, 0, 40, 0, 10));
-        amount  = Math.min(amount, 10);
+        amount = Math.min(amount, 10);
         for (int i = 0; i < amount; i++) {
             Vec3 pos = new Vec3(entity.getRandomX(0.5),
                     entity.getY() + 0.75 + random.nextFloat() * 0.85,
@@ -90,20 +93,17 @@ public record ClientBoundDamageNumberMessage
     }
 
     public static Vec3 getOutwardSpeed(Vec3 position, RandomSource random) {
-
-        // Normalize the vector to get the direction
         Vec3 direction = position.normalize();
 
-        // Apply random rotation variation
         float randomLen = 0.02f + random.nextFloat() * 0.04f;
         float angleVariation = (float) (random.nextGaussian() * 0.3f); // variation up to ±22.5 degrees
-        float sin =  Mth.sin(angleVariation);
-        float cos =  Mth.cos(angleVariation);
+        float sin = Mth.sin(angleVariation);
+        float cos = Mth.cos(angleVariation);
 
         double newX = direction.x * cos - direction.z * sin;
         double newY = direction.x * sin + direction.z * cos;
 
-        return new Vec3(newX*randomLen,0, newY*randomLen);
+        return new Vec3(newX * randomLen, 0, newY * randomLen);
     }
 
     private void spawnNumber(Entity entity, int animationPos) {
@@ -111,7 +111,7 @@ public record ClientBoundDamageNumberMessage
         float mult = 0;
         CritMode critMode = ClientConfigs.CRIT_MODE.get();
         if (critMode != CritMode.OFF && isCrit) {
-            type = Dummmmmmy.CRITICAL_DAMAGE.getHolder(entity);
+            type = entity.level().registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(Dummmmmmy.CRITICAL_DAMAGE);
             mult = critMult;
         }
         double z = CritMode.encodeIntFloatToDouble(animationPos, mult);
@@ -121,10 +121,8 @@ public record ClientBoundDamageNumberMessage
                 entity.getX(), entity.getY() + 1, entity.getZ(), damageAmount, color, z);
     }
 
-
     @Override
     public Type<? extends CustomPacketPayload> type() {
-        return TYPE.type();
+        return TYPE;
     }
 }
-

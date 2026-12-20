@@ -30,7 +30,7 @@ public abstract class EnchantmentMixin {
 
         var entity = context.getOptionalParameter(LootContextParams.THIS_ENTITY);
         if (entity instanceof TargetDummyEntity e) {
-            return e.getMobType().isVulnerableTo((Enchantment) (Object) this);
+            return e.getMobType().isVulnerableTo((Enchantment) (Object) this, context.getLevel().registryAccess());
 
         }
         return false;
@@ -45,7 +45,7 @@ public abstract class EnchantmentMixin {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/enchantment/ConditionalEffect;matches(Lnet/minecraft/world/level/storage/loot/LootContext;)Z"))
     private static boolean dummy$entityAwareMatch2(boolean original, @Local(argsOnly = true) LootContext context) {
         if (dummy$entityHack != null && dummy$entityHack.get() instanceof TargetDummyEntity te && dummy$enchantmentHack != null) {
-            original |= te.getMobType().isVulnerableTo(dummy$enchantmentHack.get());
+            original |= te.getMobType().isVulnerableTo(dummy$enchantmentHack.get(), context.getLevel().registryAccess());
         }
         dummy$entityHack = null;
         dummy$enchantmentHack = null;

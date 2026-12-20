@@ -1,13 +1,11 @@
 package net.mehvahdjukaar.dummmmmmy.configs;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import net.fabricmc.loader.api.FabricLoader;
 import net.mehvahdjukaar.dummmmmmy.Dummmmmmy;
-import net.mehvahdjukaar.moonlight.api.platform.PlatHelper;
-import net.mehvahdjukaar.moonlight.api.platform.configs.ConfigBuilder;
-import net.mehvahdjukaar.moonlight.api.platform.configs.ConfigType;
-import net.mehvahdjukaar.moonlight.api.platform.configs.ModConfigHolder;
-import net.mehvahdjukaar.moonlight.api.util.math.ColorUtils;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -15,7 +13,13 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageType;
 
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -24,22 +28,81 @@ import static net.mehvahdjukaar.dummmmmmy.Dummmmmmy.*;
 
 public class ClientConfigs {
 
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Path CONFIG_PATH = FabricLoader.getInstance().getConfigDir().resolve("dummmmmmy-client.json");
+
+    private static Data data = new Data();
+    private static Map<IdOrTagPredicate, Integer> compiledColors = defaultColorMap();
+
     public static void init() {
+        load();
     }
 
-    public static final ModConfigHolder SPEC;
+    public static void load() {
+        if (Files.exists(CONFIG_PATH)) {
+            try (Reader reader = Files.newBufferedReader(CONFIG_PATH)) {
+                Data loaded = GSON.fromJson(reader, Data.class);
+                if (loaded != null) {
+                    data = loaded;
+                    data.sanitize();
+                }
+            } catch (Exception e) {
+                Dummmmmmy.LOGGER.error("Failed to load {}, using defaults", CONFIG_PATH, e);
+                data = new Data();
+            }
+        }
+        rebuildColorMap();
+        save();
+    }
 
+    public static void save() {
+        try {
+            Files.createDirectories(CONFIG_PATH.getParent());
+            try (Writer writer = Files.newBufferedWriter(CONFIG_PATH)) {
+                GSON.toJson(data, writer);
+            }
+        } catch (IOException e) {
+            Dummmmmmy.LOGGER.error("Failed to save {}", CONFIG_PATH, e);
+        }
+    }
 
-    public static final Supplier<Double> ANIMATION_INTENSITY;
-    public static final Supplier<Boolean> SHOW_HEARTHS;
-    public static final Supplier<SkinType> SKIN;
-    public static final Supplier<Boolean> DAMAGE_NUMBERS;
-    public static final Supplier<Boolean> LIT_UP_PARTICLES;
-    public static final Supplier<CritMode> CRIT_MODE;
-    public static final Supplier<Boolean> CRIT_BOLD;
-    public static final Supplier<Boolean> HAY_PARTICLES;
+    private static void rebuildColorMap() {
+        Map<IdOrTagPredicate, Integer> map = new LinkedHashMap<>();
+        for (var entry : data.damage_type_colors.entrySet()) {
+            var predResult = IdOrTagPredicate.read(entry.getKey());
+            var color = parseHexColor(entry.getValue());
+            if (predResult.result().isPresent() && color != null) {
+                map.put(predResult.result().get(), color);
+            }
+        }
+        compiledColors = map;
+    }
 
-    public static final Supplier<Map<IdOrTagPredicate, Integer>> DAMAGE_TO_COLORS;
+    private static String formatHexColor(int rgb) {
+        return String.format(Locale.ROOT, "#%06X", rgb & 0xFFFFFF);
+    }
+
+    private static Integer parseHexColor(String value) {
+        if (value == null) return null;
+        String s = value.trim();
+        if (s.startsWith("#")) s = s.substring(1);
+        else if (s.startsWith("0x") || s.startsWith("0X")) s = s.substring(2);
+        try {
+            return (int) (Long.parseLong(s, 16) & 0xFFFFFF);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    public static final Supplier<Double> ANIMATION_INTENSITY = () -> data.animation_intensity;
+    public static final Supplier<Boolean> SHOW_HEARTHS = () -> data.show_hearths;
+    public static final Supplier<SkinType> SKIN = () -> data.texture;
+    public static final Supplier<Boolean> DAMAGE_NUMBERS = () -> data.damage_numbers;
+    public static final Supplier<Boolean> LIT_UP_PARTICLES = () -> data.full_bright;
+    public static final Supplier<CritMode> CRIT_MODE = () -> data.crit_mode;
+    public static final Supplier<Boolean> CRIT_BOLD = () -> data.crit_bold;
+    public static final Supplier<Boolean> HAY_PARTICLES = () -> data.hay_particles;
+    public static final Supplier<Map<IdOrTagPredicate, Integer>> DAMAGE_TO_COLORS = () -> compiledColors;
 
     private static final int COLOR_GENERIC = 0xffffff;
     private static final int COLOR_CRIT = 0xff0000;
@@ -58,36 +121,10 @@ public class ClientConfigs {
     private static final int COLOR_WIND = 0xBEF3FF;
     private static final int COLOR_BLEED = 0x810A0A;
 
-
-    static {
-
-        ConfigBuilder builder = ConfigBuilder.create(Dummmmmmy.res("client"), ConfigType.CLIENT);
-
-        builder.icon("target_dummy").push("visuals");
-        ANIMATION_INTENSITY = builder.comment("How much the dummy swings in degrees with respect to the damage dealt")
-                .defineSlider("animation_intensity", 0.75, 0.0, 2.0);
-        SKIN = builder.comment("Skin used by the dummy")
-                .define("texture", SkinType.DEFAULT);
-        HAY_PARTICLES = builder.icon("minecraft:hay_block")
-                .comment("Show hay particles when dealing damage")
-                .feature("hay_particles");
-        builder.pop();
-
-        builder.icon("minecraft:iron_sword").push("damage_numbers");
-        DAMAGE_NUMBERS = builder.comment("Floating damage numbers popping off the dummy every time it's hit")
-                .mainFeature();
-        SHOW_HEARTHS = builder.comment("Show hearths instead of damage dealt? (1 hearth = two damage)")
-                .define("show_hearths", false);
-        LIT_UP_PARTICLES = builder.comment("Display the numbers fullbright, so they stay readable in the dark")
-                .define("full_bright", true);
-        CRIT_MODE = builder.comment("How crits should be shown")
-                .define("crit_mode", CritMode.COLOR_AND_MULTIPLIER);
-        CRIT_BOLD = builder.comment("Make critical hit damage numbers bold")
-                .define("crit_bold", false);
-
+    private static Map<IdOrTagPredicate, Integer> defaultColorMap() {
         Map<IdOrTagPredicate, Integer> map = new LinkedHashMap<>();
-        map.put(new IdPredicate(TRUE_DAMAGE.getID()), COLOR_TRUE);
-        map.put(new IdPredicate(CRITICAL_DAMAGE.getID()), COLOR_CRIT);
+        map.put(new IdPredicate(TRUE_DAMAGE.identifier()), COLOR_TRUE);
+        map.put(new IdPredicate(CRITICAL_DAMAGE.identifier()), COLOR_CRIT);
         map.put(new IdPredicate("generic"), COLOR_GENERIC);
         map.put(new IdPredicate("trident"), COLOR_TRIDENT);
         map.put(new IdPredicate("dragon_breath"), COLOR_DRAGON);
@@ -102,14 +139,35 @@ public class ClientConfigs {
         map.put(new TagPredicate(DamageTypeTags.IS_LIGHTNING), COLOR_LIGHTNING);
         map.put(new TagPredicate(DamageTypeTags.IS_DROWNING), COLOR_WATER);
         map.put(new TagPredicate(DamageTypeTags.WITCH_RESISTANT_TO), COLOR_IND_MAGIC);
+        return map;
+    }
 
-        DAMAGE_TO_COLORS = builder.comment("Color to use for each damage type. Keys are damage type ids, or #tags, and are tested in insertion order")
-                .defineObject("damage_type_colors", () -> map,
-                        Codec.unboundedMap(IdOrTagPredicate.CODEC, ColorUtils.CODEC));
+    private static LinkedHashMap<String, String> defaultColorStrings() {
+        LinkedHashMap<String, String> map = new LinkedHashMap<>();
+        for (var e : defaultColorMap().entrySet()) {
+            map.put(e.getKey().toString(), formatHexColor(e.getValue()));
+        }
+        return map;
+    }
 
-        builder.pop();
+    private static final class Data {
+        double animation_intensity = 0.75;
+        SkinType texture = SkinType.DEFAULT;
+        boolean hay_particles = true;
 
-        SPEC = builder.build();
+        boolean damage_numbers = true;
+        boolean show_hearths = false;
+        boolean full_bright = true;
+        CritMode crit_mode = CritMode.COLOR_AND_MULTIPLIER;
+        boolean crit_bold = false;
+        LinkedHashMap<String, String> damage_type_colors = defaultColorStrings();
+
+        void sanitize() {
+            animation_intensity = Math.max(0.0, Math.min(2.0, animation_intensity));
+            if (texture == null) texture = SkinType.DEFAULT;
+            if (crit_mode == null) crit_mode = CritMode.COLOR_AND_MULTIPLIER;
+            if (damage_type_colors == null) damage_type_colors = defaultColorStrings();
+        }
     }
 
     // suboptimal but eh

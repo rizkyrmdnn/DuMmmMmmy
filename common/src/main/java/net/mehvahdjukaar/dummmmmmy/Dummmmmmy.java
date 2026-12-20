@@ -1,20 +1,23 @@
 package net.mehvahdjukaar.dummmmmmy;
 
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
+import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
+import net.fabricmc.loader.api.FabricLoader;
 import net.mehvahdjukaar.dummmmmmy.common.TargetDummyEntity;
 import net.mehvahdjukaar.dummmmmmy.common.TargetDummyItem;
-import net.mehvahdjukaar.dummmmmmy.configs.ClientConfigs;
 import net.mehvahdjukaar.dummmmmmy.configs.CommonConfigs;
 import net.mehvahdjukaar.dummmmmmy.network.ModMessages;
-import net.mehvahdjukaar.moonlight.api.misc.HolderRef;
-import net.mehvahdjukaar.moonlight.api.platform.PlatHelper;
-import net.mehvahdjukaar.moonlight.api.platform.RegHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Registry;
 import net.minecraft.core.dispenser.BlockSource;
 import net.minecraft.core.dispenser.DispenseItemBehavior;
 import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.EntityType;
@@ -40,39 +43,23 @@ public class Dummmmmmy {
     public static final String MOD_ID = "dummmmmmy";
     public static final Logger LOGGER = LogManager.getLogger();
 
-    public static final boolean CRITICAL_STRIKE = PlatHelper.isModLoaded("critical_strike");
+    public static final boolean CRITICAL_STRIKE = FabricLoader.getInstance().isModLoaded("critical_strike");
 
     public static Identifier res(String name) {
         return Identifier.fromNamespaceAndPath(MOD_ID, name);
     }
 
     public static void init() {
-        if (PlatHelper.getPhysicalSide().isClient()) {
-            DummmmmmyClient.init();
-            ClientConfigs.init();
-        }
-        ModMessages.init();
         CommonConfigs.init();
-        PlatHelper.addCommonSetup(Dummmmmmy::setup);
+        ModMessages.init();
+        DispenserBlock.registerBehavior(DUMMY_ITEM.get(), new SpawnDummyBehavior());
 
-        RegHelper.addAttributeRegistration(Dummmmmmy::registerEntityAttributes);
-        RegHelper.addItemsToTabsRegistration(Dummmmmmy::registerItemsToTab);
+        FabricDefaultAttributeRegistry.register(TARGET_DUMMY.get(), TargetDummyEntity.makeAttributes());
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT)
+                .register(output -> output.insertBefore(Items.TOTEM_OF_UNDYING, DUMMY_ITEM.get()));
 
         //TODO: damage numbers for other entities
         // TODO: fix max 100 damage??
-    }
-
-
-    public static void setup() {
-        DispenserBlock.registerBehavior(DUMMY_ITEM.get(), new SpawnDummyBehavior());
-    }
-
-    private static void registerItemsToTab(RegHelper.ItemToTabEvent event) {
-        event.addBefore(CreativeModeTabs.COMBAT, i -> i.is(Items.TOTEM_OF_UNDYING), DUMMY_ITEM.get());
-    }
-
-    private static void registerEntityAttributes(RegHelper.AttributeEvent event) {
-        event.register(TARGET_DUMMY.get(), TargetDummyEntity.makeAttributes());
     }
 
     private static class SpawnDummyBehavior implements DispenseItemBehavior {
@@ -94,19 +81,34 @@ public class Dummmmmmy {
         }
     }
 
-
     public static final String TARGET_DUMMY_NAME = "target_dummy";
-    public static final Supplier<EntityType<TargetDummyEntity>> TARGET_DUMMY = RegHelper.registerEntityType(
-            res(TARGET_DUMMY_NAME), EntityType.Builder.<TargetDummyEntity>of(TargetDummyEntity::new, MobCategory.MISC)
+    private static final ResourceKey<EntityType<?>> TARGET_DUMMY_KEY =
+            ResourceKey.create(Registries.ENTITY_TYPE, res(TARGET_DUMMY_NAME));
+    private static final EntityType<TargetDummyEntity> TARGET_DUMMY_TYPE = Registry.register(
+            BuiltInRegistries.ENTITY_TYPE,
+            TARGET_DUMMY_KEY,
+            EntityType.Builder.<TargetDummyEntity>of(TargetDummyEntity::new, MobCategory.MISC)
                     .clientTrackingRange(10)
                     .updateInterval(40)
-                    .sized(0.6f, 2f));
+                    .sized(0.6f, 2f)
+                    .build(TARGET_DUMMY_KEY));
+    public static final Supplier<EntityType<TargetDummyEntity>> TARGET_DUMMY = () -> TARGET_DUMMY_TYPE;
 
-    public static final Supplier<Item> DUMMY_ITEM = RegHelper.registerItem(
-            res(TARGET_DUMMY_NAME), p -> new TargetDummyItem(p.stacksTo(16)));
+    private static final ResourceKey<Item> DUMMY_ITEM_KEY =
+            ResourceKey.create(Registries.ITEM, res(TARGET_DUMMY_NAME));
+    private static final Item DUMMY_ITEM_INSTANCE = Registry.register(
+            BuiltInRegistries.ITEM,
+            DUMMY_ITEM_KEY,
+            new TargetDummyItem(new Item.Properties().setId(DUMMY_ITEM_KEY).stacksTo(16)));
+    public static final Supplier<Item> DUMMY_ITEM = () -> DUMMY_ITEM_INSTANCE;
 
-    public static final Supplier<SimpleParticleType> NUMBER_PARTICLE = RegHelper.registerParticle(res("number"));
-    public static final Supplier<SimpleParticleType> HAY_PARTICLE = RegHelper.registerParticle(res("hay"));
+    private static final SimpleParticleType NUMBER_PARTICLE_INSTANCE = Registry.register(
+            BuiltInRegistries.PARTICLE_TYPE, res("number"), FabricParticleTypes.simple());
+    public static final Supplier<SimpleParticleType> NUMBER_PARTICLE = () -> NUMBER_PARTICLE_INSTANCE;
+
+    private static final SimpleParticleType HAY_PARTICLE_INSTANCE = Registry.register(
+            BuiltInRegistries.PARTICLE_TYPE, res("hay"), FabricParticleTypes.simple());
+    public static final Supplier<SimpleParticleType> HAY_PARTICLE = () -> HAY_PARTICLE_INSTANCE;
 
     public static final TagKey<Item> AQUATIC_MOB_HEADS = TagKey.create(Registries.ITEM, res("aquatic_mob_heads"));
     public static final TagKey<Item> ARTHROPOD_HEADS = TagKey.create(Registries.ITEM, res("arthropod_heads"));
@@ -119,12 +121,10 @@ public class Dummmmmmy {
     public static final TagKey<DamageType> IS_WITHER = TagKey.create(Registries.DAMAGE_TYPE, res("is_wither"));
     public static final TagKey<DamageType> IS_COLD = TagKey.create(Registries.DAMAGE_TYPE, res("is_cold"));
 
-
-    public static final HolderRef<DamageType> TRUE_DAMAGE =
-            HolderRef.of(res("true"), Registries.DAMAGE_TYPE);
-    public static final HolderRef<DamageType> CRITICAL_DAMAGE =
-            HolderRef.of(res("critical"), Registries.DAMAGE_TYPE);
-
+    public static final ResourceKey<DamageType> TRUE_DAMAGE =
+            ResourceKey.create(Registries.DAMAGE_TYPE, res("true"));
+    public static final ResourceKey<DamageType> CRITICAL_DAMAGE =
+            ResourceKey.create(Registries.DAMAGE_TYPE, res("critical"));
 
     static {
         DecimalFormatSymbols symbols = new DecimalFormatSymbols();

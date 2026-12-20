@@ -4,9 +4,8 @@ import net.mehvahdjukaar.dummmmmmy.Dummmmmmy;
 import net.mehvahdjukaar.dummmmmmy.compat.CritCompat;
 import net.mehvahdjukaar.dummmmmmy.configs.CommonConfigs;
 import net.mehvahdjukaar.dummmmmmy.network.ClientBoundDamageNumberMessage;
-import net.mehvahdjukaar.moonlight.api.misc.EventCalled;
-import net.mehvahdjukaar.moonlight.api.platform.network.NetworkHelper;
-import net.mehvahdjukaar.moonlight.api.util.Utils;
+import net.mehvahdjukaar.dummmmmmy.network.ModMessages;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -38,7 +37,7 @@ public class ModEvents {
 
     public static boolean canBeScaredByScarecrow(Entity entity) {
         if (!CommonConfigs.SCARECROW.get()) return false;
-        String name = Utils.getID(entity.getType()).toString();
+        String name = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString();
         return (entity instanceof Animal || CommonConfigs.WHITELIST.get().contains(name))
                 && !CommonConfigs.BLACKLIST.get().contains(name);
     }
@@ -49,7 +48,6 @@ public class ModEvents {
     }
 
     //prevents them from spawning
-    @EventCalled
     public static boolean onCheckSpawn(Mob entity, LevelAccessor level) {
         if (level instanceof Level l) {
             if (canBeScaredByScarecrow(entity)) {
@@ -60,7 +58,6 @@ public class ModEvents {
     }
 
     //add goal
-    @EventCalled
     public static void onEntityJoinWorld(Entity entity) {
         if (entity.level().isClientSide()) return;
         if (entity instanceof PathfinderMob mob && canBeScaredByScarecrow(entity)) {
@@ -73,23 +70,22 @@ public class ModEvents {
         }
     }
 
-    @EventCalled
     public static void onEntityDamage(LivingEntity target, float amount, DamageSource source) {
         //this should be client sided buuut its only fired on server
         if (!target.level().isClientSide() && !target.is(Dummmmmmy.TARGET_DUMMY.get()) && amount != 0) {
             var message = new ClientBoundDamageNumberMessage(target.getId(), amount, source, getCrit(target, source), target.level());
             switch (CommonConfigs.DAMAGE_NUMBERS_MODE.get()) {
                 case ALL_ENTITIES -> {
-                    NetworkHelper.sendToAllClientPlayersTrackingEntity(target, message);
+                    ModMessages.sendToTracking(target, message);
                 }
                 case ALL_PLAYERS -> {
                     if (source.getEntity() instanceof ServerPlayer) {
-                        NetworkHelper.sendToAllClientPlayersTrackingEntity(target, message);
+                        ModMessages.sendToTracking(target, message);
                     }
                 }
                 case LOCAL_PLAYER -> {
                     if (source.getEntity() instanceof ServerPlayer attackingPlayer) {
-                        NetworkHelper.sendToClientPlayer(attackingPlayer, message);
+                        ModMessages.sendToPlayer(attackingPlayer, message);
                     }
                 }
                 case NONE -> {
@@ -104,16 +100,16 @@ public class ModEvents {
             var message = new ClientBoundDamageNumberMessage(entity.getId(), -amount, null, null, entity.level());
             switch (CommonConfigs.HEALING_NUMBERS_MODE.get()) {
                 case ALL_ENTITIES -> {
-                    NetworkHelper.sendToAllClientPlayersTrackingEntity(entity, message);
+                    ModMessages.sendToTracking(entity, message);
                 }
                 case ALL_PLAYERS -> {
                     if (entity instanceof ServerPlayer) {
-                        NetworkHelper.sendToAllClientPlayersTrackingEntity(entity, message);
+                        ModMessages.sendToTracking(entity, message);
                     }
                 }
                 case LOCAL_PLAYER -> {
                     if (entity instanceof ServerPlayer player) {
-                        NetworkHelper.sendToClientPlayer(player, message);
+                        ModMessages.sendToPlayer(player, message);
                     }
                 }
                 case NONE -> {

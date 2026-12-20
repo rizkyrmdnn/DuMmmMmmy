@@ -1,10 +1,8 @@
 package net.mehvahdjukaar.dummmmmmy.platform;
 
 import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.loader.api.FabricLoader;
 import net.mehvahdjukaar.dummmmmmy.Dummmmmmy;
-import net.mehvahdjukaar.dummmmmmy.common.ModEvents;
-import net.mehvahdjukaar.moonlight.api.platform.PlatHelper;
 
 public class DummmmmmyFabric implements ModInitializer {
 
@@ -12,10 +10,8 @@ public class DummmmmmyFabric implements ModInitializer {
     public void onInitialize() {
         Dummmmmmy.init();
 
-        if (PlatHelper.isModLoaded("lithium")) {
+        if (FabricLoader.getInstance().isModLoaded("lithium")) {
             Dummmmmmy.LOGGER.warn("Lithium detected. MmmMmmMmmMmm scarecrow mode might not work well due to a lithium bug (the mod doesnt have a way to add goals to new entities)");
         }
-
-
     }
 }
