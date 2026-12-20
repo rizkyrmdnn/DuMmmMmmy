@@ -365,8 +365,8 @@ public class TargetDummyEntity extends Mob {
     }
 
     @Override
-    protected void blockUsingItem(ServerLevel level, LivingEntity attacker) {
-        super.blockUsingItem(level, attacker);
+    protected void blockUsingItem(ServerLevel level, LivingEntity attacker, DamageSource source, float amount) {
+        super.blockUsingItem(level, attacker, source, amount);
         // same as player
         if (attacker.getSecondsToDisableBlocking() > 0) {
             this.disableShield();
@@ -683,7 +683,7 @@ public class TargetDummyEntity extends Mob {
     }
 
     @Override
-    public void knockback(double strength, double x, double z) {
+    public void knockback(double strength, double x, double z, DamageSource source, float amount, boolean isCritical) {
     }
 
     @Override

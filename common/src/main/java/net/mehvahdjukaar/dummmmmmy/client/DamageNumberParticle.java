@@ -27,7 +27,7 @@ import java.util.List;
 
 public class DamageNumberParticle extends Particle {
 
-    public static final ParticleRenderType GROUP = new ParticleRenderType(Dummmmmmy.MOD_ID + ":damage_numbers");
+    public static final ParticleRenderType GROUP = new ParticleRenderType(Dummmmmmy.MOD_ID + ":damage_numbers", "dummmmmmy_num");
 
     private static final float ALPHA_FADE_IN_TICKS = 5;
     private static final float SIZE_POP_IN_TICKS = 10;

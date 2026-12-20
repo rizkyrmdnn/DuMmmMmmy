@@ -11,6 +11,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.PostSpawnProcessor;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -45,14 +46,14 @@ public class TargetDummyItem extends Item {
                     if (level instanceof ServerLevel serverLevel) {
                         level.removeBlock(blockpos, false);
                         level.removeBlock(above, false);
-                        Consumer<TargetDummyEntity> consumer = EntityType.createDefaultStackConfig(serverLevel, itemstack, context.getPlayer());
+                        PostSpawnProcessor<TargetDummyEntity> postSpawnProcessor = EntityType.createDefaultStackConfig(serverLevel, itemstack, context.getPlayer());
                         TargetDummyEntity dummy = new TargetDummyEntity(serverLevel);
 
                         float rotation = Mth.floor((Mth.wrapDegrees(context.getRotation() - 180.0F) + 11.25) / 22.5F) * 22.5F;
                         dummy.snapTo(vec3.x, vec3.y, vec3.z, rotation, 0.0F);
                         dummy.setYHeadRot(rotation);
 
-                        consumer.accept(dummy);
+                        postSpawnProcessor.apply(dummy);
 
                         //set custom health
                         if (itemstack.has(DataComponents.CUSTOM_NAME)) {
